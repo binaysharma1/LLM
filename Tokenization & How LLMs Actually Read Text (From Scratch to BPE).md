@@ -776,24 +776,7 @@ A famous failure mode occurs when there is a **mismatch between tokenizer traini
 - [ ] Save both `vocab` and `merges` (and the regex/special-token config) for exact reproducibility.
 - [ ] Test round-trip: `decode(encode(text)) == text` (for valid UTF-8 inputs).
 
-### Suggested repo layout (for a from-scratch BPE project)
 
-```text
-.
-├── README.md                  # this guide (publish-ready)
-├── tokenizer/
-│   ├── __init__.py
-│   ├── base.py                # shared helpers
-│   ├── basic_bpe.py           # byte-level BPE (no regex)
-│   └── regex_bpe.py           # GPT-style regex + BPE
-├── data/
-│   └── sample.txt
-├── scripts/
-│   ├── train.py
-│   ├── encode.py
-│   └── decode.py
-└── tests/
-    └── test_roundtrip.py
 ```
 
 ### Further reading / references
