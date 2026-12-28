@@ -790,3 +790,6 @@ A famous failure mode occurs when there is a **mismatch between tokenizer traini
 
 > [!success] You now have the mental model
 > If you remember only three things: (1) the tokenizer is a frozen pre-neural step, (2) BPE learns merge rules over bytes to balance vocab size and sequence length, and (3) token IDs are fixed while their contextual vectors evolve through the Transformer — you understand the core of how LLMs read text.
+
+
+
