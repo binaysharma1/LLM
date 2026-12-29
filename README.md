@@ -1,4 +1,4 @@
-# LLM Learning Projects
+# LLM 
 
 This repository is a small learning space for exploring how language models work. It has simple examples and notes, not a ready-to-use AI model.
 
