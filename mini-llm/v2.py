@@ -9,7 +9,7 @@ batch_size = 64 # how many independent sequences will we process in parallel?
 block_size = 256 # what is the maximum context length for predictions?
 max_iters = 5000
 eval_interval = 300
-learning_rate = 3e-3
+learning_rate = 3e-4
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
 eval_iters = 200
 n_embed = 384
@@ -52,7 +52,8 @@ def get_batch(split):
 @torch.no_grad()
 def estimate_loss():
     out = {}
-    model.eval()
+    model.eval()  #turns dropout and batch norm layers to evaluation mode ie they will not update their parameters 
+                  #and will use running statistics instead of batch statistics
     for split in ['train', 'val']:
         losses = torch.zeros(eval_iters)
         for k in range(eval_iters):
@@ -83,8 +84,13 @@ class Head(nn.Module):
         q = self.query(x) #(B,T,16)
         v = self.value(x) #(B,T,16)
         wei = q @ k.transpose(-2,-1) * self.head_size**-0.5 #(B,T,16) @ (B,16,T) -> (B,T,T)
-        tril = torch.tril(torch.ones(wei.size(-2), wei.size(-1)))
-        wei = wei.masked_fill(tril==0,float('-inf'))
+        tril = torch.ones(
+            wei.size(-2),
+            wei.size(-1),
+            device=wei.device,
+            dtype=torch.bool,
+        ).tril()
+        wei = wei.masked_fill(tril == 0, float('-inf'))
         wei = F.softmax(wei, dim=-1)
         wei= self.dropout(wei)
         out = wei @ v #(B,T,T) @ (B,T,16) -> (B,T,16)
@@ -112,10 +118,10 @@ class FeedForward(nn.Module):
     def __init__(self, n_embed):
         super().__init__()
         self.net = nn.Sequential(
-            nn.Linear(n_embed, 4*n_embed),
-            nn.ReLU(),
-            nn.Linear(4*n_embed, n_embed),
-            nn.Dropout(dropout)
+            nn.Linear(n_embed, 4*n_embed),  #h=wx+b, then apply non-linearity
+            nn.ReLU(),                      #negative to zero, positive to positive
+            nn.Linear(4*n_embed, n_embed),   #contract back to original embedding size so to added with x 
+            nn.Dropout(dropout)              #dropout to reduce overfitting.
         )
 
     def forward(self, x):
@@ -163,18 +169,19 @@ class BigramLanguageModel(nn.Module):
         token_embd = self.token_embedding_table(idx) # (B,T,C)
         position_embd = self.position_embedding_table(torch.arange(idx.size(1), device=device)) # (T,C)
         x= token_embd + position_embd # (B,T,C)
-        x= self.mha(x) # (B,T,C) apply one head of self-attention
-        x= self.ff(x) # (B,T,C) apply feedforward layer
+        # x= self.mha(x) # (B,T,C) apply multi head of self-attention
+        # x= self.ff(x) # (B,T,C) apply feedforward layer
         x=self.blocks(x) # (B,T,C) apply transformer blocks
+        x=self.ln_f(x) # (B,T,C) apply layer norm
         logits = self.lm_head(x) # (B,T,vocab_size)
 
         if targets is None:
             loss = None
         else:
-            B, T, C = logits.shape
-            logits = logits.view(B*T, C)
-            targets = targets.view(B*T)
-            loss = F.cross_entropy(logits, targets)
+            loss = F.cross_entropy(
+                logits.reshape(-1, logits.size(-1)),
+                targets.reshape(-1),
+            )
 
         return logits, loss
 
